@@ -96,8 +96,10 @@ This implementation:
 \item Accepts vegetation data in either \strong{wide} or \strong{long} format.
 \item \strong{Binarizes} the input for clustering: values > 0 become 1; values <= 0 or \code{NA} become 0.
 \item \strong{Drops empty species} (all-zero columns) before clustering (and keeps \code{vegmatrix} aligned).
-\item For \strong{long} input, aggregates duplicate plot–species rows using \code{sum()},
-caps aggregated values at 100, and drops empty plots.
+\item For \strong{long} input, aggregates duplicate plot–species records using
+\code{sum()} for numeric cover values or \code{max()} for binary data derived
+from supported non-numeric presence codes. Summed cover values are
+capped at 100, and empty plots are removed.
 \item Computes the association coefficient (\eqn{\phi}) at each round from one sparse
 crossproduct for speed and exactness.
 \item Uses a \strong{fixed, reproducible tie order}: when several pairs share the same
@@ -122,7 +124,7 @@ using sparse crossproducts internally.
 }
 \details{
 Fast Cocktail agglomeration for vegetation data supplied either as a
-\strong{plots × species} table (\code{input_format = "wide"}) or as a \strong{long}
+\strong{plots × species} atable (\code{input_format = "wide"}) or as a \strong{long}
 plot–species–value table (\code{input_format = "long"}).
 \itemize{
 \item Binarization and removal of empty species happen internally and only affect the

@@ -1,7 +1,7 @@
 #' Cocktail clustering (sparse matrix)
 #'
 #' Fast Cocktail agglomeration for vegetation data supplied either as a
-#' **plots × species** table (`input_format = "wide"`) or as a **long**
+#' **plots × species** atable (`input_format = "wide"`) or as a **long**
 #' plot–species–value table (`input_format = "long"`).
 #'
 #' @description
@@ -9,8 +9,10 @@
 #' - Accepts vegetation data in either **wide** or **long** format.
 #' - **Binarizes** the input for clustering: values > 0 become 1; values <= 0 or `NA` become 0.
 #' - **Drops empty species** (all-zero columns) before clustering (and keeps `vegmatrix` aligned).
-#' - For **long** input, aggregates duplicate plot–species rows using `sum()`,
-#'   caps aggregated values at 100, and drops empty plots.
+#' - For **long** input, aggregates duplicate plot–species records using
+#'   `sum()` for numeric cover values or `max()` for binary data derived
+#'   from supported non-numeric presence codes. Summed cover values are
+#'   capped at 100, and empty plots are removed.
 #' - Computes the association coefficient (\eqn{\phi}) at each round from one sparse
 #'   crossproduct for speed and exactness.
 #' - Uses a **fixed, reproducible tie order**: when several pairs share the same
@@ -180,16 +182,45 @@ cocktail_cluster <- function(
     d <- d[!is.na(d$plot) & !is.na(d$species), , drop = FALSE]
     if (!nrow(d)) stop("No valid rows left after removing NA plot/species IDs.")
 
+
+    # Detect supported non-numeric presence codes
+    binary_input <- FALSE
+
     if (!is.numeric(d$value)) {
-      val_num <- suppressWarnings(as.numeric(as.character(d$value)))
-      bad <- is.na(val_num) & !is.na(d$value)
-      if (any(bad)) {
-        stop("Long-format value column contains non-numeric values. ",
-             "Please recode cover values before using input_format = \"long\".")
+      tokens <- trimws(as.character(d$value))
+
+      numeric_values <- suppressWarnings(as.numeric(tokens))
+      presence_codes <- tokens %in% c("+", "r", "2a", "2b")
+
+      unknown <- is.na(numeric_values) &
+        !is.na(tokens) & !presence_codes
+
+      if (any(unknown)) {
+        stop(
+          "Unsupported non-numeric vegetation codes: ",
+          paste(unique(tokens[unknown]), collapse = ", ")
+        )
       }
-      d$value <- val_num
+
+      if (any(presence_codes)) {
+        warning(
+          "Non-numeric cover codes detected; ",
+          "using presence/absence data."
+        )
+
+        d$value <- as.numeric(
+          (!is.na(numeric_values) & numeric_values > 0) |
+            presence_codes
+        )
+
+        binary_input <- TRUE
+      } else {
+        d$value <- numeric_values
+      }
     }
+
     d$value[is.na(d$value)] <- 0
+
 
     plot_levels <- unique(as.character(d$plot))
     spp_levels  <- unique(as.character(d$species))
@@ -199,22 +230,40 @@ cocktail_cluster <- function(
     # Detect duplicate plot-species rows before aggregation
     key <- paste0(as.character(d$plot), "\r", as.character(d$species))
     dup_row_count <- sum(duplicated(key))
+
     if (dup_row_count > 0L) {
       dup_combo_count <- sum(table(key) > 1L)
+
       warning(
-        dup_row_count, " duplicate plot-species row(s) detected in long-format input across ",
-        dup_combo_count, " duplicated plot-species combination(s). ",
-        "Values were aggregated using sum() and capped at 100. ",
-        "If you need different behavior (e.g., max/mean), please modify the input data before calling cocktail_cluster()."
+        dup_row_count,
+        " duplicate plot-species row(s) detected in long-format input across ",
+        dup_combo_count,
+        " duplicated plot-species combination(s). ",
+        if (binary_input) {
+          "Presence/absence values were aggregated using max(). "
+        } else {
+          "Values were aggregated using sum() and capped at 100. "
+        },
+        "If you need different behavior (e.g., max/mean for numeric cover), ",
+        "please modify the input data before calling cocktail_cluster()."
       )
     }
 
-    d_agg <- stats::aggregate(value ~ plot + species, data = d, FUN = base::sum)
+    # Aggregate duplicates:
+    # binary data -> OR (maximum); numeric cover -> sum
+    d_agg <- stats::aggregate(
+      value ~ plot + species,
+      data = d,
+      FUN = if (binary_input) base::max else base::sum
+    )
 
-    # Cap aggregated cover values at 100 (only affects long-format value aggregation)
-    n_cap <- sum(d_agg$value > 100, na.rm = TRUE)
-    if (n_cap > 0L) {
-      d_agg$value[d_agg$value > 100] <- 100
+    # Cap summed cover values only for numeric data
+    if (!binary_input) {
+      n_cap <- sum(d_agg$value > 100, na.rm = TRUE)
+
+      if (n_cap > 0L) {
+        d_agg$value[d_agg$value > 100] <- 100
+      }
     }
 
     M_cover_sparse <- Matrix::sparseMatrix(
@@ -239,10 +288,11 @@ cocktail_cluster <- function(
     M_pa_sparse <- Matrix::drop0((M_cover_sparse > 0) * 1L)
 
     list(
-      vm_raw = as.matrix(M_cover_sparse),
-      X0     = as(M_pa_sparse, "dgCMatrix"),
-      plots  = rownames(M_cover_sparse),
-      species = colnames(M_cover_sparse)
+      vm_raw       = as.matrix(M_cover_sparse),
+      X0           = as(M_pa_sparse, "dgCMatrix"),
+      plots        = rownames(M_cover_sparse),
+      species      = colnames(M_cover_sparse),
+      binary_input = binary_input
     )
   }
 
@@ -264,17 +314,54 @@ cocktail_cluster <- function(
     X0      <- parsed$X0
     plots   <- parsed$plots
     species <- parsed$species
+    if (isTRUE(parsed$binary_input)) {
+      plot_values <- "binary"
+    }
 
   } else {
     # wide format (original behavior)
     vm_raw <- as.matrix(vegmatrix)
-    vm_raw[is.na(vm_raw)] <- 0
 
-    vm <- vm_raw
-    if (is.character(vm)) {
-      vm[vm == "+"] <- "1"
+    if (is.character(vm_raw)) {
+      tokens <- trimws(vm_raw)
+
+      numeric_values <- suppressWarnings(
+        matrix(
+          as.numeric(tokens),
+          nrow = nrow(tokens),
+          dimnames = dimnames(tokens)
+        )
+      )
+
+      presence_codes <- tokens %in% c("+", "r", "2a", "2b")
+
+      unknown <- is.na(numeric_values) &
+        !is.na(tokens) & !presence_codes
+
+      if (any(unknown)) {
+        stop(
+          "Unsupported non-numeric vegetation codes: ",
+          paste(unique(tokens[unknown]), collapse = ", ")
+        )
+      }
+
+      if (any(presence_codes)) {
+        warning(
+          "Non-numeric cover codes detected; ",
+          "using presence/absence data."
+        )
+        vm_raw <- (
+          (!is.na(numeric_values) & numeric_values > 0) |
+            presence_codes
+        ) * 1L
+        plot_values <- "binary"
+      } else {
+        vm_raw <- numeric_values
+      }
     }
-    vm <- (vm > 0) * 1L
+
+    vm_raw[is.na(vm_raw)] <- 0
+    vm <- (vm_raw > 0) * 1L
 
     plots   <- rownames(vm); if (is.null(plots))   plots   <- as.character(seq_len(nrow(vm)))
     species <- colnames(vm); if (is.null(species)) species <- as.character(seq_len(ncol(vm)))
