@@ -271,6 +271,9 @@ cocktail_cluster <- function(
     vm_raw[is.na(vm_raw)] <- 0
 
     vm <- vm_raw
+    if (is.character(vm)) {
+      vm[vm == "+"] <- "1"
+    }
     vm <- (vm > 0) * 1L
 
     plots   <- rownames(vm); if (is.null(plots))   plots   <- as.character(seq_len(nrow(vm)))

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use cocktailr, please cite the associated Journal of Vegetation Science paper."
+type: software
+title: "cocktailr: Cocktail clustering for diagnostic species-based vegetation classification"
+authors:
+  - family-names: Vynokurov
+    given-names: Denys
+    orcid: "https://orcid.org/0000-0001-7003-6680"
+  - family-names: Bruelheide
+    given-names: Helge
+    orcid: "https://orcid.org/0000-0003-3135-0356"
+version: 0.1.1
+repository-code: "https://github.com/dvynokur/cocktailr"
+license: MIT
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Vynokurov
+      given-names: Denys
+    - family-names: Bruelheide
+      given-names: Helge
+  title: "Vegetation classification based on diagnostic species groups: an end-to-end Cocktail workflow for large databases"
+  journal: "Journal of Vegetation Science"
+  year: 2026
+  volume: 37
+  doi: "10.1111/jvs.70208"

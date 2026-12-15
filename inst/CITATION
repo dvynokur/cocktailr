@@ -1,18 +1,15 @@
-citHeader("To cite cocktailr in publications, please use:")
+citHeader("To cite the cocktailr package and workflow, please cite:")
 
-# Package citation (auto-fills year and installed version)
 bibentry(
-  bibtype = "Manual",
-  title   = "cocktailr: fast, reproducible Cocktail clustering for vegetation tables",
-  author  = c(
-    person("Denys", "Vynokurov", role = c("aut", "cre"),
-           email = "denys.vynokurov@gmail.com",
-           comment = c(ORCID = "0000-0001-7003-6680")),
-    person("Helge", "Bruelheide", role = "aut",
-           comment = c(ORCID = "0000-0003-3135-0356"))
+  bibtype = "Article",
+  title = "Vegetation classification based on diagnostic species groups: an end-to-end Cocktail workflow for large databases",
+  author = c(
+    person("Denys", "Vynokurov"),
+    person("Helge", "Bruelheide")
   ),
-  year    = format(Sys.Date(), "%Y"),
-  note    = sprintf("R package version %s", utils::packageVersion("cocktailr")),
-  url     = "https://github.com/dvynokur/cocktailr"
+  journal = "Journal of Vegetation Science",
+  year = "2026",
+  volume = "37",
+  pages = "e70208",
+  doi = "10.1111/jvs.70208"
 )
-
