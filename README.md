@@ -35,9 +35,21 @@ classification.
 
 ## Citation
 
-If you use `cocktailr`, please cite the GitHub repository and the
-original Cocktail method papers listed below. A manuscript describing
-the package and workflow has been prepared for submission.
+If you use `cocktailr`, please cite the following paper:
+
+Vynokurov, D. & Bruelheide, H. (2026). Vegetation classification based
+on diagnostic species groups: an end-to-end Cocktail workflow for large
+databases. *Journal of Vegetation Science*, **37**, e70208.
+<https://doi.org/10.1111/jvs.70208>
+
+To cite the installed R package in R, use:
+
+``` r
+citation("cocktailr")
+```
+
+The package is based on the original Cocktail methodology developed by
+Bruelheide (2000, 2016).
 
 ## Overview
 
